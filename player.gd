@@ -8,6 +8,18 @@ const GRAVITY := 22.0
 var yaw := 0.0
 var pitch := -0.35
 
+# Jump feel: coyote time + input buffering.
+var coyote_timer := 0.0
+var jump_buffer_timer := 0.0
+var space_was_pressed := false
+
+# Footstep trigger (fires once per half-cycle of the walk stride).
+var last_step_index := 0
+
+# Sound players (streams created in tools/make_sfx.py).
+var jump_player: AudioStreamPlayer
+var footstep_player: AudioStreamPlayer
+
 # Mario walk-cycle state (limbs are separate pivots in assets/mario.glb)
 var walk_phase := 0.0
 var swing_amp := 0.0
@@ -22,6 +34,16 @@ var mario: Node3D
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	mario = $Body/Mario
+	# Keep the camera spring arm from colliding with our own capsule.
+	var spring: SpringArm3D = $YawPivot/PitchPivot/SpringArm3D
+	if spring:
+		spring.add_excluded_object(get_rid())
+	jump_player = AudioStreamPlayer.new()
+	jump_player.stream = load("res://sfx/jump.wav") as AudioStream
+	add_child(jump_player)
+	footstep_player = AudioStreamPlayer.new()
+	footstep_player.stream = load("res://sfx/footstep.wav") as AudioStream
+	add_child(footstep_player)
 	arm_l = mario.find_child("ArmL", true, false)
 	arm_r = mario.find_child("ArmR", true, false)
 	leg_l = mario.find_child("LegL", true, false)
@@ -43,10 +65,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().reload_current_scene()
 
 func _physics_process(delta: float) -> void:
+	# Coyote time: brief grace window after walking off a ledge.
+	if is_on_floor():
+		coyote_timer = 0.12
+	else:
+		coyote_timer -= delta
+	# Jump buffering: a press slightly before landing still counts.
+	var space_now := Input.is_physical_key_pressed(KEY_SPACE)
+	if space_now and not space_was_pressed:
+		jump_buffer_timer = 0.15
+	space_was_pressed = space_now
+	jump_buffer_timer -= delta
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
-	elif Input.is_physical_key_pressed(KEY_SPACE):
+	elif jump_buffer_timer > 0.0 and coyote_timer > 0.0:
 		velocity.y = JUMP_VELOCITY
+		jump_buffer_timer = 0.0
+		coyote_timer = 0.0
+		if jump_player:
+			jump_player.pitch_scale = randf_range(0.95, 1.1)
+			jump_player.play()
 
 	var input_dir := Vector2.ZERO
 	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP): input_dir.y -= 1
@@ -95,6 +133,13 @@ func _animate_character(delta: float) -> void:
 	swing_amp = lerpf(swing_amp, target_amp, clampf(delta * 8.0, 0.0, 1.0))
 	if moving:
 		walk_phase += delta * hspeed * 1.9
+		# One footstep tap per half stride.
+		var step_index := int(walk_phase / PI)
+		if step_index != last_step_index:
+			last_step_index = step_index
+			if footstep_player:
+				footstep_player.pitch_scale = randf_range(0.9, 1.15)
+				footstep_player.play()
 	var s := sin(walk_phase)
 	var amp := swing_amp
 	leg_l.rotation.x = s * 0.75 * amp

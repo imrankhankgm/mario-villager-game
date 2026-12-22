@@ -60,8 +60,11 @@ transform = Transform3D(-0.8, 0, 0, 0, 0.8, 0, 0, 0, -0.8, 0, -0.05, 0)
 [node name="PitchPivot" type="Node3D" parent="Player/YawPivot" unique_id=2136915076]
 transform = Transform3D(1, 0, 0, 0, 0.939373, 0.342898, 0, -0.342898, 0.939373, 0, 1.6, 0)
 
-[node name="Camera3D" type="Camera3D" parent="Player/YawPivot/PitchPivot" unique_id=365347945]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 7)
+[node name="SpringArm3D" type="SpringArm3D" parent="Player/YawPivot/PitchPivot" unique_id=3300000001]
+spring_length = 7.0
+margin = 0.3
+
+[node name="Camera3D" type="Camera3D" parent="Player/YawPivot/PitchPivot/SpringArm3D" unique_id=365347945]
 fov = 70.0
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=2057381192]
@@ -74,11 +77,31 @@ offset_bottom = 50.0
 theme_override_font_sizes/font_size = 28
 text = "Gems: 0 / 12"
 
+[node name="TimerLabel" type="Label" parent="HUD" unique_id=3300000002]
+offset_left = 16.0
+offset_top = 50.0
+offset_right = 400.0
+offset_bottom = 80.0
+theme_override_font_sizes/font_size = 20
+text = "Time: 0.0s"
+
+[node name="BestLabel" type="Label" parent="HUD" unique_id=3300000003]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -216.0
+offset_top = 12.0
+offset_right = -16.0
+offset_bottom = 50.0
+grow_horizontal = 0
+theme_override_font_sizes/font_size = 20
+text = "Best: --"
+horizontal_alignment = 2
+
 [node name="HelpLabel" type="Label" parent="HUD" unique_id=119307622]
 offset_left = 16.0
-offset_top = 52.0
+offset_top = 82.0
 offset_right = 700.0
-offset_bottom = 82.0
+offset_bottom = 112.0
 theme_override_font_sizes/font_size = 16
 text = "WASD move  •  Mouse look  •  Space jump  •  Shift sprint  •  R restart  •  Esc release mouse"
 
