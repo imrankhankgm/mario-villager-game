@@ -1,0 +1,100 @@
+[gd_scene format=3 uid="uid://gemrushmain1"]
+
+[ext_resource type="Script" uid="uid://d4lipedfhwp4u" path="res://main.gd" id="1"]
+[ext_resource type="Script" uid="uid://b6meqpmp7p5s8" path="res://player.gd" id="2"]
+[ext_resource type="PackedScene" uid="uid://dklsg5r7wx11t" path="res://assets/mario.glb" id="3"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_main"]
+sky_top_color = Color(0.12, 0.32, 0.85, 1)
+sky_horizon_color = Color(0.62, 0.78, 0.95, 1)
+sky_curve = 0.09
+sky_energy_multiplier = 1.2
+ground_bottom_color = Color(0.1, 0.16, 0.07, 1)
+ground_horizon_color = Color(0.62, 0.72, 0.68, 1)
+ground_curve = 0.08
+sun_curve = 0.06
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("ProceduralSkyMaterial_main")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+background_color = Color(0.35, 0.65, 0.95, 1)
+sky = SubResource("Sky_main")
+ambient_light_color = Color(0.7, 0.8, 1, 1)
+ambient_light_energy = 0.9
+tonemap_mode = 3
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape_player"]
+radius = 0.4
+height = 1.6
+
+[node name="Main" type="Node3D" unique_id=1360089245]
+script = ExtResource("1")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1720130807]
+environment = SubResource("Environment_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1179334291]
+transform = Transform3D(0.8191522, 0.439385, -0.36868754, 0, 0.64278734, 0.7660447, 0.5735762, -0.62750715, 0.52654064, 0, 0, 0)
+light_energy = 1.3
+shadow_enabled = true
+shadow_bias = 0.08
+directional_shadow_max_distance = 120.0
+
+[node name="Player" type="CharacterBody3D" parent="." unique_id=1497221195 groups=["player"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 14)
+script = ExtResource("2")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Player" unique_id=123815720]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CapsuleShape_player")
+
+[node name="Body" type="Node3D" parent="Player" unique_id=1226047489]
+
+[node name="Mario" parent="Player/Body" unique_id=1119868592 instance=ExtResource("3")]
+transform = Transform3D(-0.8, 0, 0, 0, 0.8, 0, 0, 0, -0.8, 0, -0.05, 0)
+
+[node name="YawPivot" type="Node3D" parent="Player" unique_id=1186005649]
+
+[node name="PitchPivot" type="Node3D" parent="Player/YawPivot" unique_id=2136915076]
+transform = Transform3D(1, 0, 0, 0, 0.939373, 0.342898, 0, -0.342898, 0.939373, 0, 1.6, 0)
+
+[node name="Camera3D" type="Camera3D" parent="Player/YawPivot/PitchPivot" unique_id=365347945]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 7)
+fov = 70.0
+
+[node name="HUD" type="CanvasLayer" parent="." unique_id=2057381192]
+
+[node name="CountLabel" type="Label" parent="HUD" unique_id=1033444293]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 400.0
+offset_bottom = 50.0
+theme_override_font_sizes/font_size = 28
+text = "Gems: 0 / 12"
+
+[node name="HelpLabel" type="Label" parent="HUD" unique_id=119307622]
+offset_left = 16.0
+offset_top = 52.0
+offset_right = 700.0
+offset_bottom = 82.0
+theme_override_font_sizes/font_size = 16
+text = "WASD move  •  Mouse look  •  Space jump  •  Shift sprint  •  R restart  •  Esc release mouse"
+
+[node name="WinLabel" type="Label" parent="HUD" unique_id=1264021861]
+visible = false
+anchors_preset = -1
+anchor_left = 0.5
+anchor_top = 0.4
+anchor_right = 0.5
+anchor_bottom = 0.4
+offset_left = -300.0
+offset_top = -40.0
+offset_right = 300.0
+offset_bottom = 40.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 48
+text = "You win! Press R to play again"
+horizontal_alignment = 1

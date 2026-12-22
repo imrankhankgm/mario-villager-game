@@ -1,0 +1,62 @@
+# Gem Rush 3D — Feature Roadmap
+
+Project: `~/Documents/Projects/blender-godot-3d-game` (Godot 4.8, Compatibility renderer for Intel Mac)
+
+## Current state
+
+Third-person gem-collecting arena game:
+
+- **World**: 40×40 arena with walls, jumpable platform obstacles, scattered trees/rocks (Blender-generated GLBs via `tools/make_assets.py`)
+- **Player**: `CharacterBody3D` with a procedurally-animated Mario model (walk cycle, sprint lean, jump pose, idle sway — no AnimationPlayer)
+- **Loop**: 12 spinning/bobbing gems, Area3D pickups, HUD counter, win label, `R` restart, mouse-look camera
+- **Gaps**: no audio, no particles, no pause/menu, no timer/score persistence, no git repo, physical-key input only (no gamepad), single arena
+
+## Constraints
+
+- Stay on the **Compatibility renderer** (Intel Mac / MoltenVK): no SDFGI, no `PhysicalSkyMaterial`. Everything planned is renderer-safe (CPUParticles3D, audio, SpringArm3D all work there).
+- Reuse the existing **headless Blender asset pipeline** (`tools/*.py`) for new props; keep joint-pivot + GLB export conventions.
+- Verify every phase cheaply: headless `--quit-after` run, logic smoke tests (temp `SceneTree` script, deleted after), windowed screenshot script.
+
+---
+
+## Phase 1 — Polish & feel
+
+*Files touched: `player.gd`, `main.gd`, `main.tscn`, new `sfx/` assets*
+
+1. **Sound** — small Python script in `tools/` to generate short WAVs (gem ding = two rising sine notes, jump whoosh, footstep tick, win fanfare) + `AudioStreamPlayer`s wired into pickup/jump/walk/win events.
+2. **Gem pickup FX** — one-shot `CPUParticles3D` gold burst at the gem's position, HUD counter scale-tween pop.
+3. **Jump feel** — coyote time (~0.12 s grace after leaving floor) + jump buffering (~0.15 s) in `player.gd`.
+4. **Camera** — swap raw `Camera3D` offset for `SpringArm3D` (length ~7, exclusion mask on the Player) so it never clips through walls/obstacles.
+5. **Timer & best time** — run timer on HUD; best time persisted via `ConfigFile` to `user://`; win label shows time + "New best!".
+6. **Hygiene** — `git init` + a temporary headless smoke-test script (teleport onto gem → assert counter; fake velocity → assert limb swing), deleted after each run.
+
+**Verify:** headless `--quit-after` run + windowed screenshot per phase.
+
+## Phase 2 — Gameplay depth
+
+7. **Enemy** — "Spiker" (new Blender prop: spiked icosphere, slow patrol between waypoints in `main.gd`); touching it knocks the player back to spawn and scatters 1–2 uncollected gems.
+8. **Hazard** — one lava pit (emissive red `Area3D`); touch = respawn at spawn with a short screen flash.
+9. **Moving platforms** — 1–2 `AnimatableBody3D` platforms ferrying you to the high gems (replaces/augments the static jumps).
+10. **Extra move** — double jump (one extra air jump, resets on landing). Dash deferred — Shift is sprint; can revisit later.
+11. **Gem tiers** — 2 rare big gems (bigger scale, unique emission color) worth double, so the 12 pickups aren't homogeneous.
+
+## Phase 3 — Menus & meta
+
+12. **Main menu** — new `main_menu.tscn` (title + Play / Controls / Quit), becomes the main scene; Play loads `main.tscn`.
+13. **Pause overlay** — repurpose `Esc` (currently only releases the mouse) into a real pause: overlay panel with Resume / Restart / Menu, `get_tree().paused` with `process_mode` handling on HUD.
+14. **Win screen** — proper panel replacing the bare label: time, best time, gems, "Play again" + "Main menu" buttons, confetti particle burst.
+
+## Phase 4 — Content & accessibility
+
+15. **InputMap migration** — move physical-key checks to actions (`move_forward`, `jump`, `sprint`…) in `project.godot` → gamepad works almost for free (Godot's default mapping + right-stick deadzone for look).
+16. **Level system** — refactor world-building out of `main.gd` into per-level scripts/scenes; add 1–2 new arenas (e.g. a night-themed one with different sky colors/light energy); level-select buttons on the menu.
+17. **New Blender props** — extend `tools/make_assets.py` with bridge, arch, fence, bush, and the Spiker model; keep the pivot/export conventions already established.
+
+---
+
+## Suggested order & sizing
+
+- Phase 1 ≈ one focused session, transforms game feel immediately
+- Phase 2 ≈ one session (enemy + hazard are the meat; platforms/tiers are small)
+- Phase 3 ≈ one session (mostly scene work)
+- Phase 4 ≈ split across sessions; input migration first since it unblocks gamepad testing

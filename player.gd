@@ -1,0 +1,115 @@
+extends CharacterBody3D
+
+const SPEED := 7.0
+const SPRINT := 11.0
+const JUMP_VELOCITY := 8.0
+const GRAVITY := 22.0
+
+var yaw := 0.0
+var pitch := -0.35
+
+# Mario walk-cycle state (limbs are separate pivots in assets/mario.glb)
+var walk_phase := 0.0
+var swing_amp := 0.0
+var arm_l: Node3D
+var arm_r: Node3D
+var leg_l: Node3D
+var leg_r: Node3D
+var torso: Node3D
+var head: Node3D
+var mario: Node3D
+
+func _ready() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	mario = $Body/Mario
+	arm_l = mario.find_child("ArmL", true, false)
+	arm_r = mario.find_child("ArmR", true, false)
+	leg_l = mario.find_child("LegL", true, false)
+	leg_r = mario.find_child("LegR", true, false)
+	torso = mario.find_child("Torso", true, false)
+	head = mario.find_child("Head", true, false)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if event is InputEventMouseButton and event.pressed:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		yaw -= event.relative.x * 0.003
+		pitch = clampf(pitch - event.relative.y * 0.003, -1.2, 0.3)
+		$YawPivot.rotation.y = yaw
+		$YawPivot/PitchPivot.rotation.x = pitch
+	if event is InputEventKey and event.pressed and event.keycode == KEY_R:
+		get_tree().reload_current_scene()
+
+func _physics_process(delta: float) -> void:
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+	elif Input.is_physical_key_pressed(KEY_SPACE):
+		velocity.y = JUMP_VELOCITY
+
+	var input_dir := Vector2.ZERO
+	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP): input_dir.y -= 1
+	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN): input_dir.y += 1
+	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT): input_dir.x -= 1
+	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT): input_dir.x += 1
+
+	var speed := SPRINT if Input.is_physical_key_pressed(KEY_SHIFT) else SPEED
+	var dir := (Basis(Vector3.UP, yaw) * Vector3(input_dir.x, 0, input_dir.y)).normalized()
+	if dir.length() > 0.01:
+		velocity.x = dir.x * speed * input_dir.length()
+		velocity.z = dir.z * speed * input_dir.length()
+		$Body.look_at(global_position + Vector3(dir.x, 0, dir.z), Vector3.UP)
+	else:
+		velocity.x = move_toward(velocity.x, 0, speed)
+		velocity.z = move_toward(velocity.z, 0, speed)
+
+	move_and_slide()
+	global_position.x = clampf(global_position.x, -19.0, 19.0)
+	global_position.z = clampf(global_position.z, -19.0, 19.0)
+	_animate_character(delta)
+
+## Procedural Mario walk cycle: opposite arm/leg swing, body bob + lean,
+## a jump pose in the air, and a gentle idle sway when standing still.
+func _animate_character(delta: float) -> void:
+	if arm_l == null or leg_l == null:
+		return
+	var hspeed := Vector2(velocity.x, velocity.z).length()
+	var moving := is_on_floor() and hspeed > 0.4
+
+	if not is_on_floor():
+		# Jump pose: front leg bent, back leg trailing, one arm thrown up.
+		leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.65, delta * 10.0)
+		leg_r.rotation.x = lerpf(leg_r.rotation.x, -0.45, delta * 10.0)
+		arm_l.rotation.x = lerpf(arm_l.rotation.x, -2.5, delta * 8.0)
+		arm_r.rotation.x = lerpf(arm_r.rotation.x, -0.8, delta * 8.0)
+		arm_l.rotation.z = lerpf(arm_l.rotation.z, 0.35, delta * 8.0)
+		arm_r.rotation.z = lerpf(arm_r.rotation.z, -0.35, delta * 8.0)
+		mario.position.y = lerpf(mario.position.y, 0.0, delta * 10.0)
+		if torso: torso.rotation.x = lerpf(torso.rotation.x, 0.05, delta * 8.0)
+		if head: head.rotation.x = lerpf(head.rotation.x, -0.1, delta * 8.0)
+		return
+
+	# Swing grows/shrinks smoothly with movement; stride rate follows speed.
+	var target_amp := clampf(hspeed / SPEED, 0.0, 1.35) if moving else 0.0
+	swing_amp = lerpf(swing_amp, target_amp, clampf(delta * 8.0, 0.0, 1.0))
+	if moving:
+		walk_phase += delta * hspeed * 1.9
+	var s := sin(walk_phase)
+	var amp := swing_amp
+	leg_l.rotation.x = s * 0.75 * amp
+	leg_r.rotation.x = -s * 0.75 * amp
+	arm_l.rotation.x = -s * 0.65 * amp
+	arm_r.rotation.x = s * 0.65 * amp
+	# Arms hang slightly out from the body, more so when running.
+	arm_l.rotation.z = 0.10 + 0.10 * amp
+	arm_r.rotation.z = -0.10 - 0.10 * amp
+
+	# Bob twice per stride + lean into the run (extra when sprinting).
+	mario.position.y = absf(cos(walk_phase)) * 0.055 * amp
+	var lean := 0.06 * amp + (0.12 if hspeed > SPEED + 0.5 else 0.0)
+	if torso: torso.rotation.x = lean + sin(walk_phase * 2.0) * 0.02 * amp
+	if head:
+		var t := Time.get_ticks_msec() / 1000.0
+		head.rotation.x = -lean * 0.6 + (sin(t * 1.8) * 0.03 if not moving else 0.0)
+		head.rotation.y = sin(walk_phase) * 0.06 * amp
