@@ -2,14 +2,22 @@
 
 Project: `~/Documents/Projects/blender-godot-3d-game` (Godot 4.8, Compatibility renderer for Intel Mac)
 
+## Status
+
+- ✅ **Phase 1 — Polish & feel: DONE** (commit `9e6a21e`) — sound, pickup bursts, coyote-time jumping, spring-arm camera, timer + best time, git repo initialized.
+- ✅ **Bug fix** (commit `d179f97`) — unreachable gem on the tall pink box at (13, -12) fixed with a step block (jump apex 1.45 m couldn't clear the 2.0 m top).
+- ⏳ **Phase 2 — Gameplay depth: pending**
+- ⏳ **Phase 3 — Menus & meta: pending**
+- ⏳ **Phase 4 — Content & accessibility: pending**
+
 ## Current state
 
 Third-person gem-collecting arena game:
 
 - **World**: 40×40 arena with walls, jumpable platform obstacles, scattered trees/rocks (Blender-generated GLBs via `tools/make_assets.py`)
 - **Player**: `CharacterBody3D` with a procedurally-animated Mario model (walk cycle, sprint lean, jump pose, idle sway — no AnimationPlayer)
-- **Loop**: 12 spinning/bobbing gems, Area3D pickups, HUD counter, win label, `R` restart, mouse-look camera
-- **Gaps**: no audio, no particles, no pause/menu, no timer/score persistence, no git repo, physical-key input only (no gamepad), single arena
+- **Loop**: 12 spinning/bobbing gems, Area3D pickups, HUD counter + run timer + best time, win label, `R` restart, spring-arm mouse-look camera, procedural sound effects
+- **Remaining gaps**: no pause/menu, no enemies/hazards, no win screen (bare label), physical-key input only (no gamepad), single arena
 
 ## Constraints
 
@@ -19,7 +27,7 @@ Third-person gem-collecting arena game:
 
 ---
 
-## Phase 1 — Polish & feel
+## Phase 1 — Polish & feel ✅ DONE
 
 *Files touched: `player.gd`, `main.gd`, `main.tscn`, new `sfx/` assets*
 
@@ -32,7 +40,7 @@ Third-person gem-collecting arena game:
 
 **Verify:** headless `--quit-after` run + windowed screenshot per phase.
 
-## Phase 2 — Gameplay depth
+## Phase 2 — Gameplay depth ⏳ pending
 
 7. **Enemy** — "Spiker" (new Blender prop: spiked icosphere, slow patrol between waypoints in `main.gd`); touching it knocks the player back to spawn and scatters 1–2 uncollected gems.
 8. **Hazard** — one lava pit (emissive red `Area3D`); touch = respawn at spawn with a short screen flash.
@@ -40,13 +48,13 @@ Third-person gem-collecting arena game:
 10. **Extra move** — double jump (one extra air jump, resets on landing). Dash deferred — Shift is sprint; can revisit later.
 11. **Gem tiers** — 2 rare big gems (bigger scale, unique emission color) worth double, so the 12 pickups aren't homogeneous.
 
-## Phase 3 — Menus & meta
+## Phase 3 — Menus & meta ⏳ pending
 
 12. **Main menu** — new `main_menu.tscn` (title + Play / Controls / Quit), becomes the main scene; Play loads `main.tscn`.
 13. **Pause overlay** — repurpose `Esc` (currently only releases the mouse) into a real pause: overlay panel with Resume / Restart / Menu, `get_tree().paused` with `process_mode` handling on HUD.
 14. **Win screen** — proper panel replacing the bare label: time, best time, gems, "Play again" + "Main menu" buttons, confetti particle burst.
 
-## Phase 4 — Content & accessibility
+## Phase 4 — Content & accessibility ⏳ pending
 
 15. **InputMap migration** — move physical-key checks to actions (`move_forward`, `jump`, `sprint`…) in `project.godot` → gamepad works almost for free (Godot's default mapping + right-stick deadzone for look).
 16. **Level system** — refactor world-building out of `main.gd` into per-level scripts/scenes; add 1–2 new arenas (e.g. a night-themed one with different sky colors/light energy); level-select buttons on the menu.
