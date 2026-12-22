@@ -6,9 +6,10 @@ Project: `~/Documents/Projects/blender-godot-3d-game` (Godot 4.8, Compatibility 
 
 - ✅ **Phase 1 — Polish & feel: DONE** (commit `9e6a21e`) — sound, pickup bursts, coyote-time jumping, spring-arm camera, timer + best time, git repo initialized.
 - ✅ **Bug fix** (commit `d179f97`) — unreachable gem on the tall pink box at (13, -12) fixed with a step block (jump apex 1.45 m couldn't clear the 2.0 m top).
-- ⏳ **Phase 2 — Gameplay depth: pending**
+- ✅ **Phase 2 (partial) — Enemy DONE**: fire-breathing dragon (Blender `assets/dragon.glb` + `dragon.gd`) replaces the planned "Spiker"; hover-follow, telegraphed fireballs, hit = respawn + gem scatter + 3s invulnerability. Tuned once after playtest. Plus an **environment-dressing extra**: town ring (houses, tower, 6 wandering villagers) outside 1.6m walls. Remaining: lava pit, moving platforms, double jump, gem tiers.
 - ⏳ **Phase 3 — Menus & meta: pending**
 - ⏳ **Phase 4 — Content & accessibility: pending**
+- 📄 **Session handoff**: see `PROGRESS.md` (file map, constants, verification commands, gotchas, next queue). Feature commit `31daa9f`.
 
 ## Current state
 
@@ -17,7 +18,9 @@ Third-person gem-collecting arena game:
 - **World**: 40×40 arena with walls, jumpable platform obstacles, scattered trees/rocks (Blender-generated GLBs via `tools/make_assets.py`)
 - **Player**: `CharacterBody3D` with a procedurally-animated Mario model (walk cycle, sprint lean, jump pose, idle sway — no AnimationPlayer)
 - **Loop**: 12 spinning/bobbing gems, Area3D pickups, HUD counter + run timer + best time, win label, `R` restart, spring-arm mouse-look camera, procedural sound effects
-- **Remaining gaps**: no pause/menu, no enemies/hazards, no win screen (bare label), physical-key input only (no gamepad), single arena
+- **Enemy**: fire-breathing dragon (`assets/dragon.glb` via `tools/make_dragon.py`, AI in `dragon.gd`) — hovers after the player, telegraphed fireballs; hit = respawn at spawn + scatter 1 gem + 3s invulnerability
+- **Town surroundings**: ring of houses/tower + 6 wandering villagers (`tools/make_town.py`, `person.gd`) on a 0.7m dirt embankment outside 1.6m walls, visible over the wall tops; sky ambient light (0.3 energy) fills shadows
+- **Remaining gaps**: no pause/menu, no hazards yet, no win screen (bare label), physical-key input only (no gamepad), single arena
 
 ## Constraints
 
@@ -42,7 +45,7 @@ Third-person gem-collecting arena game:
 
 ## Phase 2 — Gameplay depth ⏳ pending
 
-7. **Enemy** — "Spiker" (new Blender prop: spiked icosphere, slow patrol between waypoints in `main.gd`); touching it knocks the player back to spawn and scatters 1–2 uncollected gems.
+7. **Enemy** ✅ DONE — shipped as a fire-breathing **dragon** instead of the planned "Spiker" (Blender `assets/dragon.glb`, AI/spitting in `dragon.gd`, spawn + hit penalty in `main.gd`): hover-follow, wing-flap/tail-sway/jaw-telegraph animation, glowing fireballs with slight aim lead + random spread; touch or fireball hit = respawn at spawn + scatter 1 collected gem + 3s invulnerability. Balance constants at the top of `dragon.gd` (tuned once after the first playtest: SPEED 3.6, SPIT_INTERVAL 5.0, TELEGRAPH_TIME 0.9, FIREBALL_SPEED 10, AIM_SPREAD 0.7).
 8. **Hazard** — one lava pit (emissive red `Area3D`); touch = respawn at spawn with a short screen flash.
 9. **Moving platforms** — 1–2 `AnimatableBody3D` platforms ferrying you to the high gems (replaces/augments the static jumps).
 10. **Extra move** — double jump (one extra air jump, resets on landing). Dash deferred — Shift is sprint; can revisit later.
@@ -58,7 +61,7 @@ Third-person gem-collecting arena game:
 
 15. **InputMap migration** — move physical-key checks to actions (`move_forward`, `jump`, `sprint`…) in `project.godot` → gamepad works almost for free (Godot's default mapping + right-stick deadzone for look).
 16. **Level system** — refactor world-building out of `main.gd` into per-level scripts/scenes; add 1–2 new arenas (e.g. a night-themed one with different sky colors/light energy); level-select buttons on the menu.
-17. **New Blender props** — extend `tools/make_assets.py` with bridge, arch, fence, bush, and the Spiker model; keep the pivot/export conventions already established.
+17. **New Blender props** — extend `tools/make_assets.py` with bridge, arch, fence, bush (the planned "Spiker" is superseded by the dragon; town/villager props live in `tools/make_town.py`); keep the pivot/export conventions already established.
 
 ---
 
