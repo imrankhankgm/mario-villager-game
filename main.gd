@@ -52,6 +52,8 @@ func _ready() -> void:
 	_box(Vector3(9, 0.5, 5), Vector3(5, 1, 3), Color(0.45, 0.45, 0.7))
 	_box(Vector3(0, 0.5, 10), Vector3(3, 1, 3), Color(0.7, 0.5, 0.25))
 	_box(Vector3(13, 1.0, -12), Vector3(3, 2, 3), Color(0.6, 0.3, 0.3))
+	# Step onto the tall pink box: jump apex (1.45m) from its 1.0m top clears the 2.0m top.
+	_box(Vector3(13, 0.5, -9.4), Vector3(2.5, 1.0, 1.6), Color(0.6, 0.3, 0.3))
 
 	# Blender props: trees & rocks
 	var tree_scene: PackedScene = load("res://assets/tree.glb")
