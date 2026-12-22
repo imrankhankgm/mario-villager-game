@@ -12,6 +12,10 @@ var best_time := -1.0
 var gem_player: AudioStreamPlayer
 var win_player: AudioStreamPlayer
 
+# Dragon hit penalty: brief invulnerability after a hit so it can't chain.
+const PLAYER_SPAWN := Vector3(0, 1, 14)
+var dragon_invuln := 0.0
+
 func _mat(color: Color, rough := 0.8) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
@@ -39,12 +43,65 @@ func _ready() -> void:
 	# Ground (grass-green slab + dirt edge visual via second thin box)
 	_box(Vector3(0, -0.5, 0), Vector3(40, 1, 40), Color(0.25, 0.65, 0.25))
 
-	# Perimeter walls so the player can't leave the arena
+	# Perimeter walls so the player can't leave the arena. 1.6m tall: the
+	# jump apex (~1.4m) stays below the top, but the 1.6m eye line clears
+	# it, so the town outside (villagers, houses) is visible over the wall.
 	var wall_col := Color(0.55, 0.35, 0.18)
-	_box(Vector3(0, 1, -20), Vector3(40, 2, 1), wall_col)
-	_box(Vector3(0, 1, 20), Vector3(40, 2, 1), wall_col)
-	_box(Vector3(-20, 1, 0), Vector3(1, 2, 40), wall_col)
-	_box(Vector3(20, 1, 0), Vector3(1, 2, 40), wall_col)
+	_box(Vector3(0, 0.8, -20), Vector3(40, 1.6, 1), wall_col)
+	_box(Vector3(0, 0.8, 20), Vector3(40, 1.6, 1), wall_col)
+	_box(Vector3(-20, 0.8, 0), Vector3(1, 1.6, 40), wall_col)
+	_box(Vector3(20, 0.8, 0), Vector3(1, 1.6, 40), wall_col)
+
+	# Surroundings outside the walls: large outer ground, a raised dirt
+	# embankment ring the villagers walk on (its 0.7m top stays below the
+	# 1.6m wall-top sight line, so villagers read waist-up over the wall),
+	# and a ring of Blender houses/towers behind it.
+	_box(Vector3(0, -0.56, 0), Vector3(300, 1, 300), Color(0.16, 0.38, 0.18))
+	var path_col := Color(0.62, 0.48, 0.30)
+	_box(Vector3(0, 0.3, -26.5), Vector3(58, 0.8, 5.0), path_col)
+	_box(Vector3(0, 0.3, 26.5), Vector3(58, 0.8, 5.0), path_col)
+	_box(Vector3(-26.5, 0.3, 0), Vector3(5.0, 0.8, 58), path_col)
+	_box(Vector3(26.5, 0.3, 0), Vector3(5.0, 0.8, 58), path_col)
+
+	var building_scenes: Array = [
+		load("res://assets/house_a.glb"),
+		load("res://assets/house_b.glb"),
+		load("res://assets/tower.glb"),
+	]
+	for side in 4:
+		for t in [-27.0, -16.0, -5.0, 6.0, 17.0, 28.0]:
+			if randf() < 0.22:
+				continue
+			var dist := randf_range(34.0, 40.0)
+			var pos := Vector3.ZERO
+			match side:
+				0: pos = Vector3(t, 0, -dist)
+				1: pos = Vector3(t, 0, dist)
+				2: pos = Vector3(-dist, 0, t)
+				3: pos = Vector3(dist, 0, t)
+			var pick: int = [0, 0, 1, 1, 2][randi() % 5]
+			var b: Node3D = (building_scenes[pick] as PackedScene).instantiate()
+			b.position = pos
+			b.scale = Vector3.ONE * randf_range(1.05, 1.5) * (0.85 if pick == 2 else 1.0)
+			add_child(b)
+			b.look_at(Vector3(0, pos.y, 0), Vector3.UP)
+
+	var person_paths := [
+		"res://assets/person_a.glb",
+		"res://assets/person_b.glb",
+		"res://assets/person_c.glb",
+	]
+	for i in 6:
+		var v := Node3D.new()
+		v.set_script(preload("res://person.gd"))
+		v.set("model_path", person_paths[i % 3])
+		var ring_t := randf_range(-26.0, 26.0)
+		match i % 4:
+			0: v.position = Vector3(ring_t, 0.7, -26.5)
+			1: v.position = Vector3(ring_t, 0.7, 26.5)
+			2: v.position = Vector3(-26.5, 0.7, ring_t)
+			_: v.position = Vector3(26.5, 0.7, ring_t)
+		add_child(v)
 
 	# Obstacles / platforms (jump on the low ones to reach gems)
 	_box(Vector3(-8, 0.5, -6), Vector3(4, 1, 4), Color(0.7, 0.5, 0.25))
@@ -91,6 +148,15 @@ func _ready() -> void:
 	_update_best_label()
 	$HUD/TimerLabel.text = "Time: 0.0s"
 
+	# Fire-spitting dragon (Blender model in assets/dragon.glb, logic in
+	# dragon.gd): hovers after the player and spits fireballs at them.
+	var dragon := CharacterBody3D.new()
+	dragon.set_script(preload("res://dragon.gd"))
+	dragon.set("target", $Player)
+	dragon.position = Vector3(-11, 3, -11)
+	add_child(dragon)
+	dragon.connect("hit_player", Callable(self, "_on_dragon_hit_player"))
+
 	# Global illumination here is sky image-based lighting (see the
 	# Environment in main.tscn). True SDFGI/VoxelGI compute shaders cannot
 	# compile on Intel Macs via MoltenVK (verified: 86 Vulkan errors), so
@@ -111,6 +177,7 @@ func _spawn_gem(pos: Vector3, index: int) -> void:
 	spinning.append({"node": area, "base_y": pos.y, "phase": float(index) * 0.7})
 
 func _process(delta: float) -> void:
+	dragon_invuln = maxf(dragon_invuln - delta, 0.0)
 	if not finished:
 		elapsed += delta
 		$HUD/TimerLabel.text = "Time: %.1fs" % elapsed
@@ -134,6 +201,21 @@ func _on_gem_body_entered(body: Node3D, area: Area3D) -> void:
 		gem_player.play()
 	if gems_collected >= gems_total:
 		_win()
+
+## Dragon touch / fireball hit: send the player back to spawn and scatter
+## one collected gem back into the arena as a fresh pickup.
+func _on_dragon_hit_player() -> void:
+	if finished or dragon_invuln > 0.0:
+		return
+	dragon_invuln = 3.0
+	var p: CharacterBody3D = $Player
+	p.global_position = PLAYER_SPAWN
+	p.velocity = Vector3.ZERO
+	if gems_collected > 0:
+		gems_collected -= 1
+		gems_total += 1
+		_spawn_gem(Vector3(randf_range(-16.0, 16.0), 1.6, randf_range(-16.0, 16.0)), gems_total)
+		_update_hud()
 
 func _win() -> void:
 	finished = true
