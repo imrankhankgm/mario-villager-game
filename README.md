@@ -35,6 +35,18 @@ All 3D models are reproducible from headless Blender generators:
 
 After regenerating GLBs: `Godot --headless --path . --import`. Verify runs with `--quit-after` headless passes and windowed screenshot scripts (see `PROGRESS.md`).
 
+## Web build
+
+One-time setup: install the 4.8 export templates (Editor → *Manage Export Templates*, or unzip `templates/web_*.zip` from the 4.8-stable `.tpz` into `~/Library/Application Support/Godot/export_templates/4.8.stable/`). The repo ships an `export_presets.cfg` with a single-threaded "Web" preset (no SharedArrayBuffer → runs on any static host).
+
+```sh
+mkdir -p build/web   # CLI export does not create nested folders
+"/Applications/Godot.app/Contents/MacOS/Godot" --headless --path . --export-release "Web" build/web/index.html
+python3 tools/serve_web.py   # serves build/web at http://127.0.0.1:8060 and opens the browser
+```
+
+`tools/serve_web.py` is vendored from Godot's `platform/web/serve.py` (default root patched to `build/web`); it adds the COOP/COEP headers the engine wants, so the build also works if thread support is ever enabled in the preset. `build/` is gitignored.
+
 ## Docs
 
 - `ROADMAP.md` — phase plan (what's done, what's next)

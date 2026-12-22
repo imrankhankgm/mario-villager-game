@@ -52,6 +52,15 @@ Screenshot lessons: aim the debug camera at a **real actor** (e.g. find a villag
 - Unseeded `randf()` in `main.gd` town placement → the building layout varies per run. Fine, but don't be surprised by screenshot differences.
 - macOS has no GNU `timeout`; use Godot's `--quit-after N`.
 
+## Web export (setup session)
+
+- `export_presets.cfg`: one "Web" preset, **thread support OFF** (`variant/thread_support=false` → `web_nothreads_release.zip`; runs on any static host, no COOP/COEP needed), export path `build/web/index.html`. `build/` gitignored.
+- Templates live in `~/Library/Application Support/Godot/export_templates/4.8.stable/` (web zips extracted from the 4.8-stable `.tpz`; the editor's *Manage Export Templates* installs the same files).
+- Build: `mkdir -p build/web && Godot --headless --path . --export-release "Web" build/web/index.html` — **the CLI export fails if the output folder doesn't exist** (the editor UI creates it via the folder picker, CLI doesn't).
+- Serve: `python3 tools/serve_web.py` (vendored Godot `platform/web/serve.py`, default root `build/web`, port 8060, opens browser; `-n` to skip).
+- Verified 2026-12-23: headless Chrome + SwiftShader, real-time CDP screenshot shows the arena running (HUD 0/12 gems, timer, dragon, town, shadows). Console: engine v4.8, WebGL2 Compatibility renderer, "single-threaded, no GDExtension" — only exception is the expected pointer-lock refusal without a user gesture.
+- Gotcha: the OpenCode **in-app browser has no WebGL2** — it always shows "WebGL2 missing" for Godot web builds. Don't use it to verify; use headless Chrome with `--use-angle=swiftshader --enable-unsafe-swiftshader` (virtual-time screenshots stall on the splash; real-time wait needed).
+
 ## Next queue (in order, one at a time)
 
 1. Phase 2 remainder: **lava pit** (#8), **moving platforms** (#9), **double jump** (#10), **gem tiers** (#11) — see `ROADMAP.md`.
