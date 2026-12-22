@@ -1,6 +1,7 @@
 # Gem Rush 3D — Session Handoff
 
 Last updated: session 2 (dragon enemy + town surroundings). Feature commit: `31daa9f`.
+GitHub: **https://github.com/imrankhankgm/mario-villager-game** (public, branch `main`, remote `origin` wired up; `credential.helper=osxkeychain` set in this repo so pushes just work).
 Read this + `ROADMAP.md` before continuing. Work style the user expects: **one roadmap point at a time**, visual/behavioral verification before moving on, casual balance tweaks via constants.
 
 ## What session 2 shipped
