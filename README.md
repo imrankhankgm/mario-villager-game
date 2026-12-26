@@ -2,7 +2,7 @@
 
 A third-person 3D gem-collecting arena game built with **Godot 4.8** (Compatibility renderer, Intel-Mac friendly) and **100% Blender-modeled assets** generated headless from Python scripts.
 
-Run around a walled arena collecting 12 spinning gems while a fire-breathing dragon hovers after you — beyond the walls, a little town of houses, a tower, and wandering villagers circles the arena.
+Run around a walled arena collecting 12 spinning gems (two rare violet ones score double) while a fire-breathing dragon hovers after you — dodge the lava pit, ride the moving platforms, and admire the little town of houses, a tower, and wandering villagers circling the arena.
 
 ## Controls
 
@@ -10,15 +10,17 @@ Run around a walled arena collecting 12 spinning gems while a fire-breathing dra
 |---|---|
 | WASD | Move |
 | Mouse | Look (spring-arm camera) |
-| Space | Jump (coyote time + input buffering) |
+| Space | Jump (coyote time + input buffering); press again in mid-air for a double jump |
 | Shift | Sprint |
 | R | Restart run |
 | Esc | Release mouse |
 
 ## Features
 
-- **Player**: original low-poly Mario-style plumber, fully procedurally animated (walk cycle, sprint lean, jump pose — no AnimationPlayer)
+- **Player**: original low-poly Mario-style plumber, fully procedurally animated (walk cycle, sprint lean, jump pose — no AnimationPlayer); one extra mid-air jump with a puff
 - **Enemy**: fire-breathing dragon (joint-pivot Blender model, hover-follow AI, telegraphed fireballs); hits cost a gem and a respawn
+- **Hazards & platforms**: red-glowing lava pit (touch = respawn + screen flash), a moving ferry platform across it, and a vertical lift up to the west high platform
+- **Gems**: 12 pickups — two rare big violet gems on the tall structures score 2 points each, the rest score 1 (HUD shows gems, timer, best time and score)
 - **Town**: houses, apartment tower, and 6 villagers wandering an embankment ring outside the arena
 - **Feel**: procedural SFX (gem ding, jump, footsteps, fanfare), pickup bursts, run timer + persistent best time
 - **Lighting**: ProceduralSky + sun with tuned sky-ambient fill (no SDFGI — Compatibility renderer on Intel Mac)

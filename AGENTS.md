@@ -29,6 +29,6 @@ Read `PROGRESS.md` (session handoff: constants, verification recipe, gotchas, ne
 
 - GLB models face Blender **+Y → Godot −Z**, so `look_at()` needs no rotation. Exception: `mario.glb` carries 180° Y in its scene transform. Verify facing with a dot-product smoke test.
 - In a `--script` SceneTree harness, `get_tree().current_scene` is **null** — parent spawned objects to `get_parent()` with `get_tree().root` fallback.
-- Walls stay at **1.6m** (player eye line; jump apex ~1.4m keeps the player contained). Villagers walk the **0.7m embankment ring perimeter** parametrically (`person.gd`) — never straight lines between ring targets (they'd float over grass).
+- Walls stay at **1.6m** (player eye line). Since the double jump (apex ~2.7m), containment is the `clampf(global_position.x/z, −19, 19)` in `player.gd` (wall inner faces ±19.5) — don't remove it. Villagers walk the **0.7m embankment ring perimeter** parametrically (`person.gd`) — never straight lines between ring targets (they'd float over grass).
 - Lighting: `ambient_light_source = 2` (sky), energy **0.3** vs sun **1.3**. 0 = pitch-black shadows; 0.9 = flat/cartoonish (user rejected).
 - Wings/membranes are flat thin-cube panels with yaw-only rotation — rotated cones read as crossed planks.
