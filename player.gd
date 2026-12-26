@@ -4,6 +4,11 @@ const SPEED := 7.0
 const SPRINT := 11.0
 const JUMP_VELOCITY := 8.0
 const GRAVITY := 22.0
+# Double jump (#10): one extra mid-air jump, reset on every landing.
+const AIR_JUMPS := 1
+const AIR_JUMP_VELOCITY := 7.6
+const COYOTE_TIME := 0.12
+const JUMP_BUFFER_TIME := 0.15
 
 var yaw := 0.0
 var pitch := -0.35
@@ -12,6 +17,7 @@ var pitch := -0.35
 var coyote_timer := 0.0
 var jump_buffer_timer := 0.0
 var space_was_pressed := false
+var air_jumps_left := AIR_JUMPS
 
 # Footstep trigger (fires once per half-cycle of the walk stride).
 var last_step_index := 0
@@ -66,25 +72,35 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	# Coyote time: brief grace window after walking off a ledge.
-	if is_on_floor():
-		coyote_timer = 0.12
+	# Air jumps refill on every landing.
+	var on_floor := is_on_floor()
+	if on_floor:
+		coyote_timer = COYOTE_TIME
+		air_jumps_left = AIR_JUMPS
 	else:
 		coyote_timer -= delta
 	# Jump buffering: a press slightly before landing still counts.
 	var space_now := Input.is_physical_key_pressed(KEY_SPACE)
 	if space_now and not space_was_pressed:
-		jump_buffer_timer = 0.15
+		jump_buffer_timer = JUMP_BUFFER_TIME
 	space_was_pressed = space_now
 	jump_buffer_timer -= delta
-	if not is_on_floor():
+	if not on_floor:
 		velocity.y -= GRAVITY * delta
-	elif jump_buffer_timer > 0.0 and coyote_timer > 0.0:
-		velocity.y = JUMP_VELOCITY
-		jump_buffer_timer = 0.0
-		coyote_timer = 0.0
-		if jump_player:
-			jump_player.pitch_scale = randf_range(0.95, 1.1)
-			jump_player.play()
+	if jump_buffer_timer > 0.0:
+		if coyote_timer > 0.0:
+			# Ground jump (or coyote-time jump just after leaving a ledge).
+			velocity.y = JUMP_VELOCITY
+			jump_buffer_timer = 0.0
+			coyote_timer = 0.0
+			_play_jump(randf_range(0.95, 1.1))
+		elif air_jumps_left > 0:
+			# Double jump: one extra mid-air boost, a little higher pitched.
+			air_jumps_left -= 1
+			velocity.y = AIR_JUMP_VELOCITY
+			jump_buffer_timer = 0.0
+			_play_jump(1.25)
+			_spawn_double_jump_puff()
 
 	var input_dir := Vector2.ZERO
 	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP): input_dir.y -= 1
@@ -106,6 +122,45 @@ func _physics_process(delta: float) -> void:
 	global_position.x = clampf(global_position.x, -19.0, 19.0)
 	global_position.z = clampf(global_position.z, -19.0, 19.0)
 	_animate_character(delta)
+
+func _play_jump(pitch: float) -> void:
+	if jump_player:
+		jump_player.pitch_scale = pitch
+		jump_player.play()
+
+## Small white puff under the feet on a double jump (auto-freed).
+func _spawn_double_jump_puff() -> void:
+	var p := CPUParticles3D.new()
+	p.amount = 14
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.lifetime = 0.4
+	p.direction = Vector3(0, -1, 0)
+	p.spread = 180.0
+	p.initial_velocity_min = 1.2
+	p.initial_velocity_max = 2.6
+	p.gravity = Vector3(0, -2.0, 0)
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.0
+	var quad := BoxMesh.new()
+	quad.size = Vector3.ONE * 0.08
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.92, 0.96, 1.0)
+	m.emission_enabled = true
+	m.emission = Color(0.7, 0.85, 1.0)
+	m.emission_energy_multiplier = 0.9
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	quad.material = m
+	p.mesh = quad
+	var host: Node = get_parent()
+	if host == null:
+		host = get_tree().root
+	host.add_child(p)
+	p.global_position = global_position + Vector3(0, 0.15, 0)
+	p.emitting = true
+	get_tree().create_timer(0.7).timeout.connect(func() -> void:
+		if is_instance_valid(p):
+			p.queue_free())
 
 ## Procedural Mario walk cycle: opposite arm/leg swing, body bob + lean,
 ## a jump pose in the air, and a gentle idle sway when standing still.

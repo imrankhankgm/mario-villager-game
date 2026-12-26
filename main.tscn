@@ -104,7 +104,7 @@ offset_top = 82.0
 offset_right = 700.0
 offset_bottom = 112.0
 theme_override_font_sizes/font_size = 16
-text = "WASD move  •  Mouse look  •  Space jump  •  Shift sprint  •  R restart  •  Esc release mouse"
+text = "WASD move  •  Mouse look  •  Space jump (again in air = double jump)  •  Shift sprint  •  R restart  •  Esc release mouse"
 
 [node name="WinLabel" type="Label" parent="HUD" unique_id=1264021861]
 visible = false
