@@ -127,6 +127,17 @@ func _ready() -> void:
 	# Lava pit hazard (emissive pool, sparking embers, orange glow).
 	_make_lava()
 
+	# Moving platforms (#9): a ferry across the lava pit, and a lift up to
+	# the high platform on the west side (an alternative to the double jump).
+	var ferry := _make_platform(
+		Vector3(1.6, 0.3, -2.0), Vector3(8.4, 0.3, -2.0),
+		Vector3(2.8, 0.35, 2.2), Color(0.36, 0.42, 0.52), 7.0, 0.6, 0.0)
+	ferry.name = "LavaFerry"
+	var lift := _make_platform(
+		Vector3(-4.6, 0.15, -6.0), Vector3(-4.6, 2.45, -6.0),
+		Vector3(2.2, 0.3, 2.2), Color(0.36, 0.42, 0.52), 8.0, 0.8, 0.0)
+	lift.name = "WestLift"
+
 	# Blender props: trees & rocks
 	var tree_scene: PackedScene = load("res://assets/tree.glb")
 	var rock_scene: PackedScene = load("res://assets/rock.glb")
@@ -267,17 +278,53 @@ func _make_lava() -> void:
 	embers.mesh = ember_quad
 	pit.add_child(embers)
 
-	# Hazard trigger covering the whole pool.
+	# Hazard trigger covering the whole pool. Kept low (0.05..0.45m) so a
+	# player riding the platform above the lava doesn't touch it.
 	var area := Area3D.new()
 	area.name = "Hazard"
 	var col := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(LAVA_SIZE.x, 1.0, LAVA_SIZE.z)
+	shape.size = Vector3(LAVA_SIZE.x, 0.4, LAVA_SIZE.z)
 	col.shape = shape
-	col.position = Vector3(0, 0.5, 0)
+	col.position = Vector3(0, 0.25, 0)
 	area.add_child(col)
 	area.body_entered.connect(_on_lava_body_entered)
 	pit.add_child(area)
+
+## Moving platform (#9): AnimatableBody3D that ping-pongs between a and b.
+## A thin glowing strip on top marks the ride surface.
+func _make_platform(a: Vector3, b: Vector3, size: Vector3, color: Color,
+		period: float, pause: float, phase: float) -> AnimatableBody3D:
+	var body := AnimatableBody3D.new()
+	body.set_script(load("res://moving_platform.gd"))
+	body.set("point_a", a)
+	body.set("point_b", b)
+	body.set("period", period)
+	body.set("pause", pause)
+	body.set("phase", phase)
+	var mesh_inst := MeshInstance3D.new()
+	var box := BoxMesh.new(); box.size = size; box.material = _mat(color, 0.55)
+	mesh_inst.mesh = box
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new(); shape.size = size
+	col.shape = shape
+	# Visual-only glow strip on the top face.
+	var strip := MeshInstance3D.new()
+	var strip_mesh := BoxMesh.new()
+	strip_mesh.size = Vector3(size.x * 0.55, 0.03, 0.2)
+	var sm := StandardMaterial3D.new()
+	sm.albedo_color = Color(0.95, 0.8, 0.3)
+	sm.emission_enabled = true
+	sm.emission = Color(1.0, 0.75, 0.2)
+	sm.emission_energy_multiplier = 0.9
+	strip_mesh.material = sm
+	strip.mesh = strip_mesh
+	strip.position = Vector3(0, size.y * 0.5 + 0.015, 0)
+	body.add_child(mesh_inst)
+	body.add_child(col)
+	body.add_child(strip)
+	add_child(body)
+	return body
 
 ## Lava touch: back to spawn with a short orange screen flash.
 func _on_lava_body_entered(body: Node3D) -> void:
