@@ -16,6 +16,18 @@ var win_player: AudioStreamPlayer
 const PLAYER_SPAWN := Vector3(0, 1, 14)
 var dragon_invuln := 0.0
 
+# Lava pit hazard (#8): a glowing pool in the arena. Touching it respawns
+# the player at PLAYER_SPAWN with a short orange screen flash.
+const LAVA_CENTER := Vector3(5.0, 0.0, -2.0)
+const LAVA_SIZE := Vector3(10.0, 0.0, 5.0)   # x/z footprint (y unused)
+const LAVA_FLASH := Color(1.0, 0.35, 0.05, 0.65)
+const LAVA_FLASH_TIME := 0.5
+const LAVA_GLOW := 0.8          # base emission energy (pulses +/- 0.2); higher clips to white
+const LAVA_GLOW_PULSE := 0.2
+var lava_invuln := 0.0
+var lava_mat: StandardMaterial3D
+var flash_rect: ColorRect
+
 func _mat(color: Color, rough := 0.8) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
@@ -112,6 +124,9 @@ func _ready() -> void:
 	# Step onto the tall pink box: jump apex (1.45m) from its 1.0m top clears the 2.0m top.
 	_box(Vector3(13, 0.5, -9.4), Vector3(2.5, 1.0, 1.6), Color(0.6, 0.3, 0.3))
 
+	# Lava pit hazard (emissive pool, sparking embers, orange glow).
+	_make_lava()
+
 	# Blender props: trees & rocks
 	var tree_scene: PackedScene = load("res://assets/tree.glb")
 	var rock_scene: PackedScene = load("res://assets/rock.glb")
@@ -148,6 +163,13 @@ func _ready() -> void:
 	_update_best_label()
 	$HUD/TimerLabel.text = "Time: 0.0s"
 
+	# Full-screen flash overlay for hazard hits (topmost HUD child).
+	flash_rect = ColorRect.new()
+	flash_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash_rect.color = Color(1, 1, 1, 0)
+	$HUD.add_child(flash_rect)
+
 	# Fire-spitting dragon (Blender model in assets/dragon.glb, logic in
 	# dragon.gd): hovers after the player and spits fireballs at them.
 	var dragon := CharacterBody3D.new()
@@ -176,12 +198,113 @@ func _spawn_gem(pos: Vector3, index: int) -> void:
 	add_child(area)
 	spinning.append({"node": area, "base_y": pos.y, "phase": float(index) * 0.7})
 
+## Lava pit (#8): a flat glowing pool sitting on the arena floor. The Area3D
+## spans the whole pool so walking/jumping into it triggers the respawn.
+func _make_lava() -> void:
+	var pit := Node3D.new()
+	pit.name = "LavaPit"
+	pit.position = LAVA_CENTER
+	add_child(pit)
+
+	# Dark basalt crust framing the molten surface.
+	var crust := MeshInstance3D.new()
+	var crust_mesh := BoxMesh.new()
+	crust_mesh.size = Vector3(LAVA_SIZE.x + 1.0, 0.05, LAVA_SIZE.z + 1.0)
+	crust_mesh.material = _mat(Color(0.10, 0.06, 0.05), 0.95)
+	crust.mesh = crust_mesh
+	crust.position = Vector3(0, 0.025, 0)
+	pit.add_child(crust)
+
+	# Emissive lava surface (its glow pulses in _process).
+	lava_mat = StandardMaterial3D.new()
+	lava_mat.albedo_color = Color(0.35, 0.05, 0.0)
+	lava_mat.roughness = 0.6
+	lava_mat.emission_enabled = true
+	lava_mat.emission = Color(1.0, 0.3, 0.01)
+	lava_mat.emission_energy_multiplier = LAVA_GLOW
+	var surface := MeshInstance3D.new()
+	# Own render layer (2) so the pit's omni light skips the surface and
+	# doesn't wash the molten colour out.
+	surface.layers = 2
+	var surf_mesh := BoxMesh.new()
+	surf_mesh.size = Vector3(LAVA_SIZE.x, 0.08, LAVA_SIZE.z)
+	surf_mesh.material = lava_mat
+	surface.mesh = surf_mesh
+	surface.position = Vector3(0, 0.05, 0)
+	pit.add_child(surface)
+
+	# Orange light so the pit glows on the floor around it.
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.4, 0.08)
+	light.light_energy = 1.8
+	light.omni_range = 9.0
+	light.light_cull_mask = 0xFFFFF & ~0x2
+	light.position = Vector3(0, 1.0, 0)
+	pit.add_child(light)
+
+	# Rising embers.
+	var embers := CPUParticles3D.new()
+	embers.amount = 36
+	embers.lifetime = 2.2
+	embers.preprocess = 2.0
+	embers.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	embers.emission_box_extents = Vector3(LAVA_SIZE.x * 0.5 - 0.2, 0.05, LAVA_SIZE.z * 0.5 - 0.2)
+	embers.position = Vector3(0, 0.1, 0)
+	embers.direction = Vector3(0, 1, 0)
+	embers.spread = 12.0
+	embers.initial_velocity_min = 0.5
+	embers.initial_velocity_max = 1.6
+	embers.gravity = Vector3(0, 0.3, 0)
+	embers.scale_amount_min = 0.6
+	embers.scale_amount_max = 1.2
+	var ember_quad := BoxMesh.new(); ember_quad.size = Vector3.ONE * 0.07
+	var ember_mat := StandardMaterial3D.new()
+	ember_mat.albedo_color = Color(1.0, 0.45, 0.06)
+	ember_mat.emission_enabled = true
+	ember_mat.emission = Color(1.0, 0.3, 0.02)
+	ember_mat.emission_energy_multiplier = 1.2
+	ember_quad.material = ember_mat
+	embers.mesh = ember_quad
+	pit.add_child(embers)
+
+	# Hazard trigger covering the whole pool.
+	var area := Area3D.new()
+	area.name = "Hazard"
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(LAVA_SIZE.x, 1.0, LAVA_SIZE.z)
+	col.shape = shape
+	col.position = Vector3(0, 0.5, 0)
+	area.add_child(col)
+	area.body_entered.connect(_on_lava_body_entered)
+	pit.add_child(area)
+
+## Lava touch: back to spawn with a short orange screen flash.
+func _on_lava_body_entered(body: Node3D) -> void:
+	if not body.is_in_group("player") or finished or lava_invuln > 0.0:
+		return
+	lava_invuln = 1.0
+	var p: CharacterBody3D = $Player
+	p.global_position = PLAYER_SPAWN
+	p.velocity = Vector3.ZERO
+	_flash_screen(LAVA_FLASH, LAVA_FLASH_TIME)
+
+func _flash_screen(c: Color, dur: float) -> void:
+	if flash_rect == null:
+		return
+	flash_rect.color = c
+	var tw := create_tween()
+	tw.tween_property(flash_rect, "color:a", 0.0, dur).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+
 func _process(delta: float) -> void:
 	dragon_invuln = maxf(dragon_invuln - delta, 0.0)
+	lava_invuln = maxf(lava_invuln - delta, 0.0)
 	if not finished:
 		elapsed += delta
 		$HUD/TimerLabel.text = "Time: %.1fs" % elapsed
 	var t := Time.get_ticks_msec() / 1000.0
+	if lava_mat:
+		lava_mat.emission_energy_multiplier = LAVA_GLOW + sin(t * 3.0) * LAVA_GLOW_PULSE
 	for item in spinning:
 		var n: Node3D = item.node
 		n.rotation.y += delta * 2.5
