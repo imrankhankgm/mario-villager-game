@@ -98,6 +98,18 @@ theme_override_font_sizes/font_size = 20
 text = "Best: --"
 horizontal_alignment = 2
 
+[node name="ScoreLabel" type="Label" parent="HUD" unique_id=3300000004]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -216.0
+offset_top = 50.0
+offset_right = -16.0
+offset_bottom = 80.0
+grow_horizontal = 0
+theme_override_font_sizes/font_size = 20
+text = "Score: 0"
+horizontal_alignment = 2
+
 [node name="HelpLabel" type="Label" parent="HUD" unique_id=119307622]
 offset_left = 16.0
 offset_top = 82.0
